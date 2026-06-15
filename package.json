@@ -7,6 +7,7 @@
     "start": "node src/bot.js",
     "bot": "node src/bot.js",
     "web": "node src/web/server-public.js",
+    "seed": "node scripts/seed-demo.js",
     "run-once": "node src/agent.js"
   },
   "dependencies": {

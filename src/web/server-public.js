@@ -28,7 +28,53 @@ const { loadSkipState } = require("../execution/retryState");
 const app = express();
 const PORT = process.env.PORT || 3100;
 
+// Detect which of the 3 modes we're in based on available credentials
+function getSystemMode() {
+  if (process.env.HL_PRIVATE_KEY) {
+    return {
+      mode: 'execution',
+      label: 'Execution Mode',
+      can_analyze: true,
+      can_trade: true
+    };
+  }
+  if (process.env.OPENROUTER_API_KEY || process.env.ANTHROPIC_API_KEY) {
+    return {
+      mode: 'observer',
+      label: 'Observer Mode',
+      can_analyze: true,
+      can_trade: false,
+      llm: process.env.OPENROUTER_API_KEY ? 'openrouter' : 'anthropic'
+    };
+  }
+  // Claude CLI users: no env key but claude binary is available
+  // We detect this by checking if any real analysis runs exist
+  try {
+    const runs = getRecentRuns(1);
+    if (runs.length > 0) {
+      return {
+        mode: 'observer',
+        label: 'Observer Mode',
+        can_analyze: true,
+        can_trade: false,
+        llm: 'claude-cli'
+      };
+    }
+  } catch {}
+  return {
+    mode: 'demo',
+    label: 'Demo Mode',
+    can_analyze: false,
+    can_trade: false
+  };
+}
+
 app.use(express.json());
+// Serve public dashboard as root — must be BEFORE static middleware
+app.get("/", (req, res) => {
+  res.sendFile(path.join(__dirname, "public", "index-public.html"));
+});
+
 app.use(express.static(path.join(__dirname, "public")));
 
 // ── Helper ────────────────────────────────────────────────────────────
@@ -86,7 +132,8 @@ app.get("/api/dashboard", async (req, res) => {
     res.json({
       trades: trades.map(t => ({ ...t, created_at: toISO(t.created_at), closed_at: toISO(t.closed_at) })),
       totalPnl, openTrade, price, winRate,
-      balance, lastAnalysis, observerMode
+      balance, lastAnalysis, observerMode,
+      system_mode: getSystemMode()
     });
   } catch (err) {
     res.status(500).json({ error: err.message });

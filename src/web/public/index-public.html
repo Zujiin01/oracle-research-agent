@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Oracle — AI Trading Research Agent</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #050505;
+    --card: rgba(255,255,255,0.025);
+    --card-border: rgba(255,255,255,0.06);
+    --text: #f1f1f3;
+    --text-secondary: #a1a1aa;
+    --muted: #71717a;
+    --muted2: #52525b;
+    --accent: #a78bfa;
+    --green: #34d399;
+    --red: #f87171;
+    --orange: #fb923c;
+    --yellow: #fbbf24;
+    --violet: #a78bfa;
+    --violet-mid: #7c3aed;
+    --violet-glow: rgba(124,58,237,0.15);
+    --emerald: #34d399;
+    --sky: #38bdf8;
+    --border: rgba(255,255,255,0.07);
+    --border-strong: rgba(255,255,255,0.14);
+    --divider: rgba(255,255,255,0.06);
+  }
+  *,*::before,*::after { margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent; }
+  html { scroll-behavior:smooth; }
+  body {
+    font-family:'Inter',system-ui,-apple-system,sans-serif;
+    background:var(--bg);color:var(--text);
+    min-height:100vh;overflow-x:hidden;font-size:14px;line-height:1.5;
+  }
+  body::after {
+    content:'';position:fixed;inset:0;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.06'/%3E%3C/svg%3E");
+    pointer-events:none;z-index:9998;opacity:0.4;mix-blend-mode:overlay;
+  }
+  .grid-bg {
+    position:fixed;inset:0;
+    background-image:linear-gradient(to right,rgba(139,92,246,0.04) 1px,transparent 1px),linear-gradient(to bottom,rgba(139,92,246,0.04) 1px,transparent 1px);
+    background-size:72px 72px;pointer-events:none;z-index:0;
+    animation:grid-breathe 9s ease-in-out infinite;
+  }
+  @keyframes grid-breathe{0%,100%{opacity:0.9}50%{opacity:0.35}}
+  .page-wrap { position:relative;z-index:2; }
+  a { color:inherit;text-decoration:none; }
+  h1,h2,h3 { font-family:'Space Grotesk',sans-serif; }
+
+  /* Header */
+  .header {
+    display:flex;justify-content:space-between;align-items:center;
+    padding:0 1.5rem;height:56px;
+    position:sticky;top:0;z-index:100;
+    background:rgba(5,5,5,0.7);
+    backdrop-filter:blur(28px) saturate(1.6);
+    border-bottom:1px solid rgba(255,255,255,0.05);
+  }
+  .header-logo { font-family:'Space Grotesk',sans-serif;font-size:1.1rem;font-weight:800;letter-spacing:0.08em; }
+  .header-logo span { color:var(--violet); }
+  .header-right { display:flex;align-items:center;gap:1rem; }
+  .header-price { font-family:'Space Grotesk',sans-serif;font-size:1rem;font-weight:700;color:var(--text); }
+  .observer-badge {
+    font-size:0.65rem;font-weight:600;letter-spacing:0.05em;text-transform:uppercase;
+    background:rgba(124,58,237,0.15);color:var(--violet);
+    padding:3px 8px;border-radius:100px;border:1px solid rgba(167,139,250,0.2);
+  }
+  .status-dot {
+    width:7px;height:7px;border-radius:50%;background:var(--muted2);
+    box-shadow:0 0 0 2px rgba(255,255,255,0.05);
+    animation:pulse-dot 2.5s ease-in-out infinite;
+  }
+  .status-dot.live { background:var(--green);box-shadow:0 0 0 3px rgba(52,211,153,0.15); }
+  @keyframes pulse-dot{0%,100%{opacity:1}50%{opacity:0.4}}
+
+  /* Refresh bar */
+  .refresh-bar { height:2px;background:rgba(255,255,255,0.04);position:relative;overflow:hidden; }
+  .refresh-bar-inner { height:100%;width:0%;background:linear-gradient(90deg,var(--violet-mid),var(--violet));transition:width 30s linear; }
+
+  /* Tabs */
+  .tabs { display:flex;gap:0;padding:0 1.5rem;border-bottom:1px solid var(--divider);overflow-x:auto; }
+  .tab-btn {
+    font-family:'Space Grotesk',sans-serif;font-size:0.75rem;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;
+    color:var(--muted);background:none;border:none;cursor:pointer;
+    padding:0.85rem 1.1rem;border-bottom:2px solid transparent;transition:all 0.2s;white-space:nowrap;
+  }
+  .tab-btn:hover { color:var(--text-secondary); }
+  .tab-btn.active { color:var(--violet);border-bottom-color:var(--violet); }
+  .tab-content { display:none;padding:1.25rem 1.5rem 3rem; }
+  .tab-content.active { display:block; }
+
+  /* Cards */
+  .card {
+    background:var(--card);border:1px solid var(--card-border);
+    border-radius:1rem;padding:1.25rem;margin-bottom:1rem;
+    transition:border-color 0.2s;
+  }
+  .card:hover { border-color:rgba(255,255,255,0.1); }
+  .card-title {
+    font-family:'Space Grotesk',sans-serif;font-size:0.65rem;font-weight:600;
+    letter-spacing:0.08em;text-transform:uppercase;color:var(--muted);margin-bottom:0.75rem;
+  }
+
+  /* Stats grid */
+  .stats-grid { display:grid;grid-template-columns:repeat(2,1fr);gap:0.75rem;margin-bottom:1rem; }
+  @media(min-width:600px){.stats-grid{grid-template-columns:repeat(4,1fr);}}
+  .stat-card {
+    background:var(--card);border:1px solid var(--card-border);
+    border-radius:1rem;padding:1rem;
+  }
+  .stat-label { font-size:0.65rem;font-weight:600;letter-spacing:0.07em;text-transform:uppercase;color:var(--muted);margin-bottom:0.4rem; }
+  .stat-val { font-family:'Space Grotesk',sans-serif;font-size:1.6rem;font-weight:800; }
+  .stat-val.pos { color:var(--green); }
+  .stat-val.neg { color:var(--red); }
+  .stat-val.neutral { color:var(--text); }
+
+  /* Position card */
+  .position-card {
+    background:linear-gradient(135deg,rgba(124,58,237,0.08),rgba(124,58,237,0.03));
+    border:1px solid rgba(167,139,250,0.15);
+    border-radius:1rem;padding:1.25rem;margin-bottom:1rem;
+  }
+  .pos-dir {
+    display:inline-flex;align-items:center;gap:6px;
+    font-family:'Space Grotesk',sans-serif;font-size:1.4rem;font-weight:800;
+    margin-bottom:0.5rem;
+  }
+  .pos-dir.long { color:var(--green); }
+  .pos-dir.short { color:var(--red); }
+  .pos-meta { display:flex;flex-wrap:wrap;gap:0.5rem;margin-top:0.75rem; }
+  .pos-meta-item {
+    font-size:0.7rem;font-weight:500;
+    background:rgba(255,255,255,0.04);border:1px solid var(--divider);
+    border-radius:6px;padding:4px 8px;color:var(--text-secondary);
+  }
+  .pos-meta-item span { color:var(--text);font-weight:600; }
+
+  /* Signal items */
+  .signal-item {
+    padding:1rem;border-radius:0.75rem;margin-bottom:0.6rem;
+    border-left:3px solid var(--muted2);
+    background:rgba(255,255,255,0.02);
+    border-top:1px solid var(--divider);
+    border-right:1px solid var(--divider);
+    border-bottom:1px solid var(--divider);
+  }
+  .signal-item.long { border-left-color:var(--green); }
+  .signal-item.short { border-left-color:var(--red); }
+  .signal-item-head { display:flex;justify-content:space-between;align-items:center;margin-bottom:0.4rem; }
+  .signal-badge {
+    font-family:'Space Grotesk',sans-serif;font-size:0.65rem;font-weight:700;letter-spacing:0.08em;
+    padding:3px 8px;border-radius:100px;
+  }
+  .signal-badge.long { background:rgba(52,211,153,0.12);color:var(--green); }
+  .signal-badge.short { background:rgba(248,113,113,0.12);color:var(--red); }
+  .signal-badge.skip { background:rgba(113,113,122,0.12);color:var(--muted); }
+  .signal-conf { font-family:'Space Grotesk',sans-serif;font-size:0.9rem;font-weight:700;color:var(--text); }
+  .signal-time { font-size:0.7rem;color:var(--muted); }
+  .signal-meta { display:flex;flex-wrap:wrap;gap:0.4rem;margin:0.4rem 0; }
+  .signal-meta span {
+    font-size:0.65rem;background:rgba(255,255,255,0.04);border:1px solid var(--divider);
+    border-radius:4px;padding:2px 6px;color:var(--text-secondary);
+  }
+  .signal-reason { font-size:0.75rem;color:var(--text-secondary);line-height:1.5;margin-top:0.4rem; }
+  .signal-exec-badge {
+    font-size:0.6rem;font-weight:600;letter-spacing:0.05em;
+    background:rgba(167,139,250,0.1);color:var(--violet);
+    padding:2px 6px;border-radius:4px;border:1px solid rgba(167,139,250,0.2);
+  }
+
+  /* Trade items */
+  .trade-item {
+    padding:1rem;border-radius:0.75rem;margin-bottom:0.6rem;
+    background:rgba(255,255,255,0.02);border:1px solid var(--divider);
+  }
+  .trade-item-head { display:flex;justify-content:space-between;align-items:center;margin-bottom:0.4rem; }
+  .trade-pnl { font-family:'Space Grotesk',sans-serif;font-size:1.1rem;font-weight:700; }
+  .trade-pnl.pos { color:var(--green); }
+  .trade-pnl.neg { color:var(--red); }
+  .trade-pnl.open { color:var(--violet); }
+  .trade-meta { display:flex;flex-wrap:wrap;gap:0.4rem;margin-top:0.4rem; }
+  .trade-meta span {
+    font-size:0.65rem;background:rgba(255,255,255,0.04);border:1px solid var(--divider);
+    border-radius:4px;padding:2px 6px;color:var(--text-secondary);
+  }
+  .trade-reason-label { font-size:0.65rem;color:var(--muted);font-weight:600;letter-spacing:0.05em;text-transform:uppercase; }
+
+  /* Run items */
+  .run-item {
+    display:flex;justify-content:space-between;align-items:center;
+    padding:0.75rem 1rem;border-radius:0.5rem;margin-bottom:0.4rem;
+    background:rgba(255,255,255,0.02);border:1px solid var(--divider);
+  }
+  .run-result {
+    font-family:'Space Grotesk',sans-serif;font-size:0.75rem;font-weight:700;
+    padding:2px 8px;border-radius:100px;
+  }
+  .run-result.long { background:rgba(52,211,153,0.12);color:var(--green); }
+  .run-result.short { background:rgba(248,113,113,0.12);color:var(--red); }
+  .run-result.hold { background:rgba(251,191,36,0.12);color:var(--yellow); }
+  .run-result.other { background:rgba(113,113,122,0.1);color:var(--muted); }
+
+  /* Source reliability */
+  .source-row { display:flex;align-items:center;gap:0.75rem;padding:0.6rem 0;border-bottom:1px solid var(--divider); }
+  .source-row:last-child { border-bottom:none; }
+  .source-name { flex:1;font-size:0.8rem;font-weight:500; }
+  .source-bar-wrap { flex:2;height:6px;background:rgba(255,255,255,0.06);border-radius:3px;overflow:hidden; }
+  .source-bar { height:100%;border-radius:3px;background:linear-gradient(90deg,var(--violet-mid),var(--violet)); }
+  .source-pct { font-size:0.75rem;font-weight:600;color:var(--text-secondary);min-width:36px;text-align:right; }
+
+  /* Shadow stats */
+  .shadow-grid { display:grid;grid-template-columns:repeat(3,1fr);gap:0.5rem; }
+  .shadow-card { background:rgba(255,255,255,0.02);border:1px solid var(--divider);border-radius:0.75rem;padding:0.75rem;text-align:center; }
+  .shadow-label { font-size:0.6rem;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:var(--muted);margin-bottom:0.3rem; }
+  .shadow-val { font-family:'Space Grotesk',sans-serif;font-size:1.2rem;font-weight:700; }
+
+  /* Empty / loading */
+  .empty-state { padding:2rem;text-align:center;color:var(--muted);font-size:0.85rem; }
+  .loading-dots::after {
+    content:'';animation:dots 1.2s steps(3,end) infinite;
+  }
+  @keyframes dots{0%{content:''}33%{content:'.'}66%{content:'..'}100%{content:'...'}}
+
+  /* Responsive */
+  @media(max-width:480px){
+    .header { padding:0 1rem; }
+    .tabs { padding:0 1rem; }
+    .tab-content { padding:1rem 1rem 3rem; }
+  }
+</style>
+</head>
+<body>
+<div class="grid-bg"></div>
+
+<div class="page-wrap">
+
+<!-- Header -->
+<header class="header">
+  <div class="header-logo"><span>O</span>RACLE</div>
+  <div class="header-right">
+    <div class="status-dot" id="statusDot"></div>
+    <div class="header-price" id="btcPrice">BTC $—</div>
+    <div class="observer-badge" id="modeBadge">Observer</div>
+  </div>
+</header>
+
+<!-- Mode panel — injected by JS based on system_mode -->
+<div id="modePanel" style="display:none"></div>
+
+<!-- Refresh bar -->
+<div class="refresh-bar"><div class="refresh-bar-inner" id="refreshBar"></div></div>
+
+<!-- Tabs -->
+<nav class="tabs">
+  <button class="tab-btn active" onclick="switchTab('overview')" id="tab-btn-overview">Overview</button>
+  <button class="tab-btn" onclick="switchTab('signals')" id="tab-btn-signals">Signals</button>
+  <button class="tab-btn" onclick="switchTab('trades')" id="tab-btn-trades">Trades</button>
+  <button class="tab-btn" onclick="switchTab('system')" id="tab-btn-system">System</button>
+</nav>
+
+<!-- ═══ TAB: OVERVIEW ═══ -->
+<div class="tab-content active" id="tab-overview">
+
+  <!-- Stats -->
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-label">Total P&L</div>
+      <div class="stat-val" id="statPnl">$—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Win Rate</div>
+      <div class="stat-val neutral" id="statWinrate">—%</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Trades</div>
+      <div class="stat-val neutral" id="statTrades">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Balance</div>
+      <div class="stat-val neutral" id="statBalance">$—</div>
+    </div>
+  </div>
+
+  <!-- Active position or last signal -->
+  <div id="positionSection"></div>
+
+  <!-- Last analysis reasoning -->
+  <div class="card" id="lastAnalysisCard" style="display:none">
+    <div class="card-title">Last Analysis — Reasoning</div>
+    <div id="lastAnalysisContent"></div>
+  </div>
+
+  <!-- Recent runs -->
+  <div class="card">
+    <div class="card-title">Recent Runs</div>
+    <div id="recentRunsContent"><div class="empty-state loading-dots">Loading</div></div>
+  </div>
+
+</div>
+
+<!-- ═══ TAB: SIGNALS ═══ -->
+<div class="tab-content" id="tab-signals">
+  <div class="card">
+    <div class="card-title">Signal History — LLM Analyses</div>
+    <div id="signalsContent"><div class="empty-state loading-dots">Loading</div></div>
+  </div>
+</div>
+
+<!-- ═══ TAB: TRADES ═══ -->
+<div class="tab-content" id="tab-trades">
+  <div class="card">
+    <div class="card-title">Trade History</div>
+    <div id="tradesContent"><div class="empty-state loading-dots">Loading</div></div>
+  </div>
+</div>
+
+<!-- ═══ TAB: SYSTEM ═══ -->
+<div class="tab-content" id="tab-system">
+
+  <div class="card">
+    <div class="card-title">Shadow Variants</div>
+    <div id="shadowContent"><div class="empty-state loading-dots">Loading</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Source Reliability</div>
+    <div id="sourceContent"><div class="empty-state loading-dots">Loading</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Recent Lessons</div>
+    <div id="lessonsContent"><div class="empty-state loading-dots">Loading</div></div>
+  </div>
+
+</div>
+
+</div><!-- /page-wrap -->
+
+<script>
+'use strict';
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+function esc(s) {
+  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function fmtDate(ts) {
+  if (!ts) return '—';
+  return new Date(ts).toLocaleString('en-CA', {
+    timeZone: 'America/Toronto',
+    month: 'short', day: 'numeric',
+    hour: '2-digit', minute: '2-digit'
+  });
+}
+
+function fmtDuration(start, end) {
+  const s = new Date(start).getTime();
+  const e = end ? new Date(end).getTime() : Date.now();
+  const m = Math.floor((e - s) / 60000);
+  if (m < 60) return m + 'm';
+  return Math.floor(m/60) + 'h' + (m%60).toString().padStart(2,'0') + 'm';
+}
+
+// ── Tab switching ─────────────────────────────────────────────────────────────
+function switchTab(name) {
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  document.getElementById('tab-btn-' + name).classList.add('active');
+}
+
+// ── BTC Price ─────────────────────────────────────────────────────────────────
+async function fetchPrice() {
+  try {
+    const r = await fetch('/api/price');
+    const d = await r.json();
+    if (d.price) {
+      document.getElementById('btcPrice').textContent = 'BTC $' + Math.round(d.price).toLocaleString();
+    }
+  } catch {}
+}
+
+// ── Dashboard ─────────────────────────────────────────────────────────────────
+async function fetchDashboard() {
+  try {
+    const r = await fetch('/api/dashboard');
+    const d = await r.json();
+
+    // Status dot
+    document.getElementById('statusDot').classList.add('live');
+
+    // Mode panel + badge
+    const sm = d.system_mode || {};
+    const badge = document.getElementById('modeBadge');
+    const panel = document.getElementById('modePanel');
+
+    if (sm.mode === 'demo') {
+      badge.textContent = 'Demo Mode';
+      badge.style.background = 'rgba(251,191,36,0.1)';
+      badge.style.color = '#fbbf24';
+      badge.style.borderColor = 'rgba(251,191,36,0.25)';
+      panel.style.display = 'block';
+      panel.innerHTML = `
+        <div style="background:rgba(251,191,36,0.06);border-bottom:1px solid rgba(251,191,36,0.12);padding:1rem 1.5rem;font-size:0.78rem;color:#fbbf24">
+          <div style="font-weight:700;letter-spacing:0.05em;margin-bottom:0.35rem">DEMO DATA — Sample signals only</div>
+          <div style="color:rgba(251,191,36,0.75);line-height:1.7">
+            What you're seeing: 8 pre-loaded trades from <code style="background:rgba(255,255,255,0.08);padding:1px 5px;border-radius:3px;font-size:0.72rem">npm run seed</code>. No real market analysis. No LLM is connected.<br>
+            <strong style="color:#fbbf24">To generate your first real signal:</strong><br>
+            &nbsp;&nbsp;① Add an LLM key to <code style="background:rgba(255,255,255,0.08);padding:1px 5px;border-radius:3px;font-size:0.72rem">.env</code>
+            — <code style="background:rgba(255,255,255,0.08);padding:1px 5px;border-radius:3px;font-size:0.72rem">OPENROUTER_API_KEY=sk-or-...</code>
+            or install <a href="https://claude.ai/code" style="color:#a78bfa;text-decoration:underline">Claude CLI</a> (no API key needed)<br>
+            &nbsp;&nbsp;② Run: <code style="background:rgba(255,255,255,0.08);padding:1px 5px;border-radius:3px;font-size:0.72rem">node src/agent.js</code> — one analysis cycle (~30 seconds)<br>
+            &nbsp;&nbsp;③ Refresh this dashboard — your signal will appear in the Signals tab<br>
+            <span style="color:rgba(251,191,36,0.5);font-size:0.7rem">Note: real-time BTC price, order book, funding rate, and sentiment data are already being fetched from public APIs — even in Demo Mode.</span>
+          </div>
+        </div>`;
+    } else if (sm.mode === 'observer') {
+      badge.textContent = 'Observer Mode';
+      panel.style.display = 'none';
+    } else {
+      badge.textContent = 'Live Mode';
+      badge.style.background = 'rgba(52,211,153,0.1)';
+      badge.style.color = '#34d399';
+      badge.style.borderColor = 'rgba(52,211,153,0.25)';
+      panel.style.display = 'none';
+    }
+
+    // BTC price
+    if (d.price) {
+      document.getElementById('btcPrice').textContent = 'BTC $' + Math.round(d.price).toLocaleString();
+    }
+
+    // Stats
+    const pnl = parseFloat(d.totalPnl) || 0;
+    const pnlEl = document.getElementById('statPnl');
+    pnlEl.textContent = (pnl >= 0 ? '+' : '') + '$' + pnl.toFixed(2);
+    pnlEl.className = 'stat-val ' + (pnl > 0 ? 'pos' : pnl < 0 ? 'neg' : 'neutral');
+
+    document.getElementById('statWinrate').textContent = (d.winRate || 0) + '%';
+
+    const closed = (d.trades || []).filter(t => t.status === 'closed' && !t.is_bug);
+    document.getElementById('statTrades').textContent = closed.length;
+
+    const bal = d.balance?.accountValue ?? null;
+    document.getElementById('statBalance').textContent = bal !== null ? '$' + parseFloat(bal).toFixed(2) : '$—';
+
+    // Open position
+    renderPosition(d.openTrade, d.price);
+
+    // Last analysis
+    if (d.lastAnalysis) renderLastAnalysis(d.lastAnalysis);
+
+  } catch (err) {
+    console.error('Dashboard error:', err);
+  }
+}
+
+function renderPosition(trade, price) {
+  const el = document.getElementById('positionSection');
+  if (!trade) {
+    el.innerHTML = '<div class="card" style="text-align:center;padding:1.5rem;color:var(--muted)">No open position</div>';
+    return;
+  }
+  const dir = (trade.direction || '').toUpperCase();
+  const cls = dir === 'LONG' ? 'long' : 'short';
+  const entry = trade.entry_price;
+  const pnl = price && entry
+    ? ((dir === 'LONG' ? price - entry : entry - price) / entry * trade.position_size_usd * (trade.leverage || 1))
+    : null;
+
+  el.innerHTML = `
+    <div class="position-card">
+      <div class="card-title">Open Position</div>
+      <div class="pos-dir ${cls}">${dir === 'LONG' ? '▲' : '▼'} ${dir}</div>
+      ${pnl !== null ? `<div style="font-family:'Space Grotesk',sans-serif;font-size:1rem;font-weight:700;color:${pnl>=0?'var(--green)':'var(--red)'}">${pnl>=0?'+':''}$${pnl.toFixed(2)} unrealized</div>` : ''}
+      <div class="pos-meta">
+        ${entry ? `<div class="pos-meta-item">Entry <span>$${Math.round(entry).toLocaleString()}</span></div>` : ''}
+        ${trade.stop_loss ? `<div class="pos-meta-item">SL <span style="color:var(--red)">$${Math.round(trade.stop_loss).toLocaleString()}</span></div>` : ''}
+        ${trade.take_profit_1 ? `<div class="pos-meta-item">TP <span style="color:var(--green)">$${Math.round(trade.take_profit_1).toLocaleString()}</span></div>` : ''}
+        ${trade.leverage ? `<div class="pos-meta-item">Leverage <span>${trade.leverage}×</span></div>` : ''}
+        ${trade.confidence ? `<div class="pos-meta-item">Confidence <span>${trade.confidence}%</span></div>` : ''}
+        ${trade.created_at ? `<div class="pos-meta-item">Open <span>${fmtDuration(trade.created_at, null)}</span></div>` : ''}
+      </div>
+    </div>`;
+}
+
+function renderLastAnalysis(a) {
+  const card = document.getElementById('lastAnalysisCard');
+  const el = document.getElementById('lastAnalysisContent');
+  const reason = a.reasoning || a.skip_reason || '';
+  if (!reason) return;
+  card.style.display = '';
+  const dir = (a.direction || '').toUpperCase();
+  const cls = dir === 'LONG' ? 'long' : dir === 'SHORT' ? 'short' : 'skip';
+  el.innerHTML = `
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:0.75rem">
+      <span class="signal-badge ${cls}">${dir || 'SKIP'}</span>
+      ${a.confidence ? `<span style="font-family:'Space Grotesk',sans-serif;font-weight:700">${a.confidence}%</span>` : ''}
+      ${a.market_regime ? `<span style="font-size:0.7rem;color:var(--muted)">${esc(a.market_regime)}</span>` : ''}
+    </div>
+    <div style="font-size:0.8rem;color:var(--text-secondary);line-height:1.6">${esc(reason)}</div>`;
+}
+
+// ── Recent Runs ───────────────────────────────────────────────────────────────
+async function fetchRuns() {
+  try {
+    const r = await fetch('/api/runs');
+    const runs = await r.json();
+    const el = document.getElementById('recentRunsContent');
+    if (!runs.length) { el.innerHTML = '<div class="empty-state">No runs yet</div>'; return; }
+    el.innerHTML = runs.slice(0, 8).map(run => {
+      const res = (run.result || '').toUpperCase();
+      const cls = res === 'LONG' ? 'long' : res === 'SHORT' ? 'short' : res === 'HOLD' ? 'hold' : 'other';
+      const dur = run.duration_ms ? (run.duration_ms/1000).toFixed(0) + 's' : '';
+      return `<div class="run-item">
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="run-result ${cls}">${esc(res)}</span>
+          <span style="font-size:0.7rem;color:var(--muted)">${fmtDate(run.started_at)}</span>
+        </div>
+        <span style="font-size:0.7rem;color:var(--muted2)">${dur}</span>
+      </div>`;
+    }).join('');
+  } catch {}
+}
+
+// ── Signals ───────────────────────────────────────────────────────────────────
+async function fetchSignals() {
+  try {
+    const r = await fetch('/api/analyses?limit=30');
+    const analyses = await r.json();
+    const el = document.getElementById('signalsContent');
+    if (!analyses.length) { el.innerHTML = '<div class="empty-state">No signals yet</div>'; return; }
+    el.innerHTML = analyses.map(a => {
+      const dir = (a.direction || 'SKIP').toUpperCase();
+      const cls = dir === 'LONG' ? 'long' : dir === 'SHORT' ? 'short' : 'skip';
+      const reason = a.reasoning || a.skip_reason || '';
+      const meta = [];
+      if (a.market_regime) meta.push(esc(a.market_regime));
+      if (a.entry_price && dir !== 'SKIP') meta.push('$' + Math.round(a.entry_price).toLocaleString());
+      if (a.stop_loss && dir !== 'SKIP') meta.push('SL $' + Math.round(a.stop_loss).toLocaleString());
+      if (a.take_profit_1 && dir !== 'SKIP') meta.push('TP $' + Math.round(a.take_profit_1).toLocaleString());
+      return `<div class="signal-item ${cls}">
+        <div class="signal-item-head">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <span class="signal-badge ${cls}">${dir}</span>
+            ${a.confidence !== null ? `<span class="signal-conf">${a.confidence}%</span>` : ''}
+            ${a.executed ? '<span class="signal-exec-badge">Executed</span>' : ''}
+          </div>
+          <span class="signal-time">${fmtDate(a.created_at)}</span>
+        </div>
+        ${meta.length ? `<div class="signal-meta">${meta.map(m=>`<span>${m}</span>`).join('')}</div>` : ''}
+        ${reason ? `<div class="signal-reason">${esc(reason.slice(0, 300))}${reason.length>300?'…':''}</div>` : ''}
+      </div>`;
+    }).join('');
+  } catch {}
+}
+
+// ── Trades ────────────────────────────────────────────────────────────────────
+async function fetchTrades() {
+  try {
+    const r = await fetch('/api/trades?limit=50');
+    const trades = await r.json();
+    const el = document.getElementById('tradesContent');
+    if (!trades.length) { el.innerHTML = '<div class="empty-state">No trades yet</div>'; return; }
+    el.innerHTML = trades.map(t => {
+      const dir = (t.direction || '').toUpperCase();
+      const isOpen = t.status === 'open';
+      const pnl = parseFloat(t.pnl_usd);
+      const pnlStr = isOpen ? 'OPEN' : (isNaN(pnl) ? '—' : (pnl >= 0 ? '+' : '') + '$' + pnl.toFixed(2));
+      const pnlCls = isOpen ? 'open' : (pnl >= 0 ? 'pos' : 'neg');
+      const dirCls = dir === 'LONG' ? 'long' : 'short';
+      const meta = [];
+      if (t.entry_price) meta.push('Entry $' + Math.round(t.entry_price).toLocaleString());
+      if (t.close_price) meta.push('Close $' + Math.round(t.close_price).toLocaleString());
+      if (t.confidence) meta.push('Conf ' + t.confidence + '%');
+      if (t.leverage) meta.push(t.leverage + '×');
+      if (t.created_at) meta.push(fmtDate(t.created_at));
+      if (!isOpen && t.created_at && t.closed_at) meta.push(fmtDuration(t.created_at, t.closed_at));
+      return `<div class="trade-item">
+        <div class="trade-item-head">
+          <div style="display:flex;align-items:center;gap:8px">
+            <span class="signal-badge ${dirCls}">${dir}</span>
+            <span class="trade-pnl ${pnlCls}">${pnlStr}</span>
+          </div>
+          ${t.close_reason ? `<span class="trade-reason-label">${esc(t.close_reason)}</span>` : ''}
+        </div>
+        ${meta.length ? `<div class="trade-meta">${meta.map(m=>`<span>${m}</span>`).join('')}</div>` : ''}
+      </div>`;
+    }).join('');
+  } catch {}
+}
+
+// ── Shadow variants ───────────────────────────────────────────────────────────
+async function fetchShadow() {
+  try {
+    const r = await fetch('/api/shadow');
+    const d = await r.json();
+    const el = document.getElementById('shadowContent');
+    if (!d || !Object.keys(d).length) { el.innerHTML = '<div class="empty-state">No shadow data yet</div>'; return; }
+    const variants = ['CONSERVATIVE', 'NORMAL', 'AGGRESSIVE'];
+    el.innerHTML = `<div class="shadow-grid">` +
+      variants.map(v => {
+        const s = d[v] || {};
+        const wr = s.total ? ((s.wins||0)/s.total*100).toFixed(0) : '—';
+        return `<div class="shadow-card">
+          <div class="shadow-label">${v.charAt(0)+v.slice(1).toLowerCase()}</div>
+          <div class="shadow-val">${wr}%</div>
+          <div style="font-size:0.65rem;color:var(--muted);margin-top:2px">${s.total||0} trades</div>
+        </div>`;
+      }).join('') + `</div>`;
+  } catch {}
+}
+
+// ── Source reliability ────────────────────────────────────────────────────────
+async function fetchSources() {
+  try {
+    const r = await fetch('/api/source-reliability?last=30');
+    const sources = await r.json();
+    const el = document.getElementById('sourceContent');
+    if (!sources.length) { el.innerHTML = '<div class="empty-state">No source data yet</div>'; return; }
+    el.innerHTML = sources.map(s => {
+      const pct = parseFloat(s.win_rate_pct) || 0;
+      return `<div class="source-row">
+        <div class="source-name">${esc(s.source_name || s.source)}</div>
+        <div class="source-bar-wrap"><div class="source-bar" style="width:${Math.min(100,pct)}%"></div></div>
+        <div class="source-pct">${pct.toFixed(0)}%</div>
+      </div>`;
+    }).join('');
+  } catch {}
+}
+
+// ── Lessons ───────────────────────────────────────────────────────────────────
+async function fetchLessons() {
+  try {
+    const r = await fetch('/api/lessons?limit=5');
+    const lessons = await r.json();
+    const el = document.getElementById('lessonsContent');
+    if (!lessons.length) { el.innerHTML = '<div class="empty-state">No lessons yet — needs more trades</div>'; return; }
+    el.innerHTML = lessons.map(l => `
+      <div style="padding:0.75rem 0;border-bottom:1px solid var(--divider)">
+        <div style="font-size:0.65rem;color:var(--muted);margin-bottom:0.3rem">${fmtDate(l.created_at)}</div>
+        <div style="font-size:0.8rem;color:var(--text-secondary);line-height:1.5">${esc((l.content||l.lesson||'').slice(0,300))}</div>
+      </div>`).join('');
+  } catch {}
+}
+
+// ── Refresh bar animation ─────────────────────────────────────────────────────
+function animateRefreshBar() {
+  const bar = document.getElementById('refreshBar');
+  bar.style.transition = 'none';
+  bar.style.width = '0%';
+  setTimeout(() => {
+    bar.style.transition = 'width 60s linear';
+    bar.style.width = '100%';
+  }, 50);
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+async function init() {
+  await Promise.all([fetchDashboard(), fetchRuns(), fetchPrice()]);
+  animateRefreshBar();
+  // Load other tabs in background
+  fetchSignals();
+  fetchTrades();
+  fetchShadow();
+  fetchSources();
+  fetchLessons();
+  // Auto-refresh every 60s
+  setInterval(async () => {
+    await Promise.all([fetchDashboard(), fetchRuns(), fetchPrice()]);
+    animateRefreshBar();
+  }, 60000);
+}
+
+init();
+</script>
+</body>
+</html>

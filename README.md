@@ -1,152 +1,180 @@
 # Oracle — AI Trading Research Agent
 
-Most trading bots execute rules. Oracle generates and documents a trading thesis before any trade is considered.
+Oracle is an AI trading research agent. Most trading bots execute rules — Oracle generates and documents a trading thesis before any trade is considered.
 
-Oracle is designed for traders and developers who want structured, LLM-driven market analysis — with full traceability, no black box, and no money required to get started.
+**In 20 seconds:**
+- Oracle **analyzes** the market using 12+ data sources
+- Oracle **explains** every decision — direction, confidence, reasoning, invalidation
+- Oracle **does not trade automatically** — Observer Mode is the default
+- Oracle **works without a Hyperliquid account** — simulated balance included
+- Oracle **runs nearly free** — public data sources, Claude CLI (no API cost with a subscription)
 
 ```bash
-OBSERVER_MODE=1 node src/agent.js
+git clone https://github.com/your-username/oracle-research-agent
+cd oracle-research-agent
+npm install && cp .env.example .env
+npm run seed    # load demo data
+npm run web     # open http://localhost:3100
 ```
 
 **Safe to run. Safe to demo. Safe to share.**
 
 ---
 
-## What it does
+## What you see on first run
 
-Oracle runs twice a day (8 AM and 8 PM EST). Each cycle, it collects data from 12+ sources, sends it to an LLM for analysis, and produces a documented trading decision — with direction, entry price, stop-loss, take-profit, and confidence score.
+```
+[ORACLE] Cycle started — 2026-06-15 08:30 EDT
+[DATA]   12 sources fetched in 2.8s
+[LLM]    LONG @ $67,420 | SL $66,980 | TP $68,340 | conf 63%
+         Reasoning: VD 1h buying pressure +4.1 BTC. BULLISH_DIVERGENCE confirmed.
+         Liq SHORT cluster $68,800 = natural TP target. Funding neutral.
+[SHADOW] CONSERVATIVE: SKIP | NORMAL: LONG | AGGRESSIVE: LONG
+[OBS]    Signal logged. No execution (OBSERVER_MODE=1).
+```
 
-In Observer Mode (the default), Oracle generates signals and logs them. It never touches your exchange. You decide what to do with the signals.
+---
+
+## Cost — what you actually need
+
+| Setup | Cost | What you get |
+|---|---|---|
+| **Minimum** | **$0** | Public market data, Observer Mode, full dashboard, demo data |
+| Claude CLI | $0 with Claude subscription | LLM analysis via `claude -p` — no API key needed |
+| OpenRouter | ~$0.03/analysis | Any model: Gemini Flash, Claude Sonnet, GPT-4o |
+| Telegram alerts | $0 | Optional signal notifications |
+| **Advanced** | | |
+| Hyperliquid account | Funded wallet | Live execution mode |
+| Additional news APIs | Varies | Whale Alert, premium feeds |
+
+> Most users run Oracle for **$0/month** — Claude CLI + public data sources covers everything for Observer Mode.
+
+---
+
+## How it works
+
+Oracle runs on a schedule (6× per day by default). Each cycle:
+
+1. **Gathers data** from 12+ sources in parallel (price, order book, volume delta, funding, open interest, fear & greed, news, macro events, L/S ratio)
+2. **Sends context to an LLM** with a structured prompt — no rules, no thresholds, open-ended analysis
+3. **Receives a documented decision** — direction, entry, SL, TP, confidence, reasoning, invalidation conditions
+4. **Logs everything** in SQLite — every signal is traceable, every outcome is recorded
+5. **In Observer Mode** — stops here. Signal logged, no exchange interaction.
+6. **In Live Mode** — executes on Hyperliquid with fixed risk parameters (SL/TP always enforced)
 
 ---
 
 ## Why it is different
 
-Most trading bots are rule-based: if RSI < 30, buy. Oracle is different. The decision-making layer is an LLM (Claude via Claude CLI or OpenRouter). The model reads 12 data sources and returns a probabilistic decision with a documented reasoning chain.
+Most trading bots are rule-based: `if RSI < 30, buy`. Oracle is different. The decision-making layer is an LLM that reads market context and returns a probabilistic decision with a documented reasoning chain.
 
-The core philosophy: the market is never 50/50. There is always a more probable side, even when the edge is small. Oracle finds it, documents it, and tracks whether it was right.
-
----
-
-## Data sources
-
-| Source | Data |
-|---|---|
-| Binance | OHLCV, ATR, technical indicators |
-| Binance | Order book L2 depth |
-| Binance | Volume delta (buyers vs sellers) |
-| Hyperliquid | Open interest, funding rate, liquidations |
-| Yahoo Finance | DXY, S&P 500 correlation |
-| Alternative.me | Fear and Greed Index |
-| ForexFactory | Macro events calendar |
-| RSS feeds | News (CoinDesk, CoinTelegraph, Decrypt) |
+The core philosophy: the market is never exactly 50/50. There is always a more probable side, even when the edge is small. Oracle finds it, documents it, and tracks whether it was right — automatically, after every closed trade.
 
 ---
 
 ## Modes
 
-**Observer Mode (default)** `OBSERVER_MODE=1`
-Oracle generates signals and logs them. Zero exchange interaction. Safe to run, safe to demo, safe to share.
+**Observer Mode (default)** — `OBSERVER_MODE=1`
+Oracle generates signals and logs them. Zero exchange interaction. Works with a simulated portfolio balance. Safe to run anywhere, safe to share.
 
-**Live Mode** `OBSERVER_MODE=0`
-Oracle executes real trades on Hyperliquid. Requires a funded wallet and explicit opt-in.
+**Live Mode** — `OBSERVER_MODE=0`
+Oracle executes real trades on Hyperliquid perpetuals. Requires a funded wallet and explicit opt-in. All risk parameters are enforced by the system — you don't set SL/TP manually.
 
-## Why Observer Mode exists
-
-Oracle was designed to be evaluated before being trusted.
-
-Observer Mode allows anyone to review decisions, reasoning, confidence scores and outcomes before enabling live execution. The goal is not to convince you the signals are good — it is to give you the data to decide for yourself.
+> Oracle was designed to be **evaluated before being trusted.** Observer Mode is not a limitation — it is the intended first step.
 
 ---
 
 ## Quick start
 
-**Option A — Claude CLI (no API key, no exchange account required)**
+**Option A — Claude CLI (recommended, no API key needed)**
 ```bash
-git clone https://github.com/Zujiin01/oracle-research-agent
+git clone https://github.com/your-username/oracle-research-agent
 cd oracle-research-agent
 npm install
 cp .env.example .env
-# Install Claude Code: https://claude.ai/code — then authenticate
-# OBSERVER_MODE=1 and OBSERVER_BALANCE_USD=1000 are already set in .env.example
-node src/agent.js
+
+# Install Claude Code: https://claude.ai/code — then authenticate with your Claude account
+# OBSERVER_MODE=1 is already set in .env.example
+
+node src/agent.js    # run one analysis cycle
+npm run web          # open http://localhost:3100
 ```
 
-**Option B — OpenRouter**
+**Option B — OpenRouter (any LLM)**
 ```bash
-# Same steps, then set OPENROUTER_API_KEY in .env
-# Any model works: anthropic/claude-sonnet-4, google/gemini-flash, others
+# Same steps, then add to .env:
+# OPENROUTER_API_KEY=sk-or-v1-...
+# Any model works: google/gemini-flash-2.0, anthropic/claude-sonnet-4, openai/gpt-4o
 ```
 
-> No Hyperliquid account required for Observer Mode. Oracle uses a simulated balance (`OBSERVER_BALANCE_USD=1000` by default).
-
----
-
-## What you will see
-
-```
-[ORACLE] Cycle started — 2026-06-15 08:00 EST
-[DATA] Fetched 12 sources in 3.2s
-[LLM] Analysis complete — LONG @ $67,420 | SL $66,980 | TP $68,340 | conf 63%
-[OBSERVER] Signal logged. No execution (OBSERVER_MODE=1).
-[SHADOW] CONSERVATIVE: SKIP | NORMAL: LONG | AGGRESSIVE: LONG
+**Option C — Demo only (no LLM needed)**
+```bash
+npm install
+cp .env.example .env
+npm run seed    # generates 8 demo trades + 5 signals
+npm run web     # dashboard at http://localhost:3100
 ```
 
 ---
 
-## LLM providers
+## Data sources
 
-**Claude CLI** — uses `claude -p` locally. Requires Claude Code installed and authenticated. No API key needed if you have a Claude subscription.
+| Source | Type | Key required |
+|---|---|---|
+| Hyperliquid | Price, order book, volume delta, funding, OI | No |
+| Bybit / OKX | Long/short ratio | No |
+| Alternative.me | Fear & Greed Index | No |
+| RSS (CoinDesk, CoinTelegraph, Decrypt) | News | No |
+| ForexFactory | Macro events calendar | No |
+| Yahoo Finance | DXY, S&P 500 correlation | No |
+| Whale Alert | Large BTC transactions | Optional (paid) |
 
-**OpenRouter** — set `OPENROUTER_API_KEY` in `.env`. Supports any model: `anthropic/claude-sonnet-4`, `google/gemini-flash`, others. Cost per analysis: ~$0.03.
-
----
-
-## Risk management (live mode only)
-
-- Fixed position size ($60 minimum)
-- Fixed leverage (3x default, 2x for macro events)
-- Hard R:R 2:1 net after fees
-- Circuit breaker: 3 consecutive stop-losses triggers a 24h pause
-- Daily loss limit: configurable cap with automatic pause
-- No concurrent positions
+All sources are queried in parallel. If a source fails, the cycle continues — no single source is a blocker.
 
 ---
 
 ## Dashboard
 
-After running at least one Observer Mode cycle, start the local dashboard:
-
 ```bash
 npm run web
-# Open http://localhost:3100
+# http://localhost:3100
 ```
 
-No authentication required for local use. No Hyperliquid account needed.
+No authentication. No account. Works locally out of the box.
 
-The dashboard shows:
-- Signal history — direction, confidence, entry/SL/TP for every cycle
-- Shadow variant performance — CONSERVATIVE, NORMAL, AGGRESSIVE side by side
-- Source reliability — which data sources influenced decisions
-- LLM cost per run
-- Prediction accuracy over time
-- Simulated P&L (Observer Mode)
+| Tab | What you see |
+|---|---|
+| Overview | P&L, win rate, open position, recent runs |
+| Signals | Full signal history — direction, confidence, reasoning, SL/TP |
+| Trades | Trade history with outcomes |
+| System | Shadow variants, source reliability, learned lessons |
 
 ---
 
 ## Shadow trading
 
-Every cycle, Oracle evaluates 3 virtual variants in parallel: CONSERVATIVE, NORMAL, and AGGRESSIVE. Their simulated P&L is tracked independently. Built-in backtesting, no extra setup.
+Every cycle, Oracle evaluates 3 virtual variants in parallel — CONSERVATIVE, NORMAL, and AGGRESSIVE — with different risk tolerances. Their performance is tracked independently. Built-in A/B testing with zero extra setup.
+
+---
+
+## Risk management (Live Mode)
+
+- Fixed position size ($60 minimum per trade)
+- Fixed leverage (3× default, 2× during macro events)
+- Hard R:R 2:1 net of fees — enforced by the system, not by the LLM
+- Circuit breaker: 3 consecutive stop-losses triggers automatic pause
+- Daily loss limit with configurable cap
+- No concurrent positions
 
 ---
 
 ## Stack
 
 - Node.js 22
-- Claude via Claude Code CLI or OpenRouter
-- Hyperliquid SDK (perpetual futures)
-- better-sqlite3
-- Telegram Bot API (optional notifications)
+- Claude via Claude Code CLI (`claude -p`) or OpenRouter
+- Hyperliquid SDK (perpetual futures execution)
+- better-sqlite3 (local signal and trade history)
+- Telegram Bot API (optional signal notifications)
 
 ---
 
@@ -154,9 +182,9 @@ Every cycle, Oracle evaluates 3 virtual variants in parallel: CONSERVATIVE, NORM
 
 This is a research tool, not financial advice.
 
-Oracle does not guarantee profits. Cryptocurrency trading involves substantial risk of loss. Past signal accuracy does not predict future results. Never trade with money you cannot afford to lose. The authors are not responsible for any financial losses resulting from use of this software.
+Oracle does not guarantee profits. Cryptocurrency trading involves substantial risk of loss. Past signal accuracy does not predict future results. Never trade with money you cannot afford to lose.
 
-Evaluate performance in Observer Mode before considering live trading.
+Evaluate every signal in Observer Mode before considering live execution.
 
 ---
 

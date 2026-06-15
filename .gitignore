@@ -1,6 +1,53 @@
 node_modules/
 .env
 logs/
-data/
+/data/
 *.db
 
+# Private architecture documents
+ORACLE_V2_PLAN.md
+ORACLE_V3_PLAN.md
+PLAN_PHILOSOPHIE_PIVOT.md
+PREDATOR_ENGINE_V3_SPEC.md
+
+# Server-specific files (infra config, live bot, private server)
+cron.sh
+cron-retry.sh
+oracle.gnetics.ca.nginx
+src/bot.js
+src/web/server.js
+
+# Internal dev context and debug scripts
+.context/
+check_env.js
+check_hl.js
+
+# Backup files
+*.bak
+*.bak-*
+.env.bak*
+
+# Private dashboard (public version uses index-public.html)
+src/web/public/index.html
+
+# Private deployment and documentation
+.github/
+docs/
+
+# Internal brain modules (ops-memory, embeddings, chatbot — private dependencies)
+src/brain/ops-memory-client.js
+src/brain/embeddings.js
+src/brain/chatbot.js
+
+# Internal dev scripts (not part of public release)
+scripts/backfill_memory.js
+scripts/build_session_priors.js
+scripts/build_temporal_priors.js
+scripts/fetch_macro_expectations.js
+scripts/run_detection.js
+scripts/seed-chatbot.js
+scripts/seed_macro_events.js
+
+# Temp / OS
+.DS_Store
+*.log
