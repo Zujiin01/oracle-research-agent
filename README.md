@@ -84,6 +84,37 @@ Oracle executes real trades on Hyperliquid perpetuals. Requires a funded wallet 
 
 ---
 
+## Going live — funding your own wallet
+
+This is a generic walkthrough. You use your own exchange, your own wallet, your own funds — nothing here is tied to any specific account.
+
+**1. Get USDC onto Arbitrum**
+- Buy USDC on any exchange that supports it (Kraken, Coinbase, etc.)
+- Withdraw to the **Arbitrum One native USDC** network — not `USDC.e` (bridged). Hyperliquid only accepts native USDC.
+- Send it to a wallet you control on Arbitrum (e.g. Rabby, MetaMask, or Hyperliquid's own wallet UI).
+
+**2. Deposit into Hyperliquid Perps**
+- Open your wallet, switch to the Hyperliquid / Perps view.
+- Deposit the USDC — most wallets (Rabby included) handle the Arbitrum → Hyperliquid bridge automatically in one confirmation.
+- Confirm the balance shows up under your Hyperliquid Perps account.
+
+**3. Create a trading (agent) key — do not use your main wallet key**
+- In Hyperliquid, generate an **API/agent wallet**. This key can place and close trades but **cannot withdraw funds** — that stays locked to your main wallet.
+- Never put your main wallet's private key in `.env`. Only the agent key goes there.
+
+**4. Configure `.env` and go live**
+```bash
+HL_PRIVATE_KEY=<your agent key>
+HL_WALLET_ADDRESS=<your main wallet address>
+OBSERVER_MODE=0
+```
+- Start with the smallest position size you're comfortable losing entirely.
+- Re-read [Risk management](#risk-management-live-mode) below before flipping `OBSERVER_MODE` off.
+
+> Security rule of thumb: the wallet that **holds** funds and the key that **signs trades** should never be the same key. If a signing key leaks, the worst case is someone trades on your behalf — not that they drain the wallet.
+
+---
+
 ## Quick start
 
 **Option A — Claude CLI (recommended, no API key needed)**
