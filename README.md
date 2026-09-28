@@ -219,6 +219,10 @@ Evaluate every signal in Observer Mode before considering live execution.
 
 ---
 
+## Support & contact
+
+Built by [GNETICS](https://didierjean.dev). Questions, custom builds, or help getting set up: **contact.gnetics@gmail.com**
+
 ## License
 
 MIT
