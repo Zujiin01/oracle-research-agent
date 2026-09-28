@@ -34,9 +34,9 @@ src/web/public/index.html
 .github/
 docs/
 
-# Internal brain modules (ops-memory, embeddings, chatbot — private dependencies)
+# Internal brain modules (ops-memory, chatbot — private dependencies)
+# embeddings.js ships as a public stub (see src/brain/embeddings.js) — not excluded
 src/brain/ops-memory-client.js
-src/brain/embeddings.js
 src/brain/chatbot.js
 
 # Internal dev scripts (not part of public release)

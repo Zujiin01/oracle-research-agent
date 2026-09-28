@@ -1,11 +1,14 @@
 const Database = require('better-sqlite3');
 const path = require('path');
+const fs = require('fs');
 
 let db;
 
 function getDb() {
   if (!db) {
-    db = new Database(path.join(__dirname, '..', '..', 'data', 'trading.db'));
+    const dataDir = path.join(__dirname, '..', '..', 'data');
+    if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
+    db = new Database(path.join(dataDir, 'trading.db'));
     db.pragma('journal_mode = WAL');
     initSchema();
   }
@@ -183,16 +186,6 @@ function initSchema() {
       closed_at DATETIME
     );
 
-    CREATE TABLE IF NOT EXISTS subscriptions (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-      email TEXT NOT NULL,
-      stripe_session_id TEXT UNIQUE,
-      amount_usd REAL DEFAULT 30,
-      starts_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-      expires_at DATETIME NOT NULL,
-      status TEXT DEFAULT 'active'
-    );
   `);
 
   // V7.2: LLM cost tracking for all non-analysis calls (critique, consolidation, daily_bias)
@@ -956,24 +949,6 @@ function getTransactionHistory(email, limit = 20) {
     .all(email.toLowerCase().trim(), limit);
 }
 
-// ── Subscriptions ─────────────────────────────────────────────────────
-function getActiveSubscription(email) {
-  return getDb().prepare(
-    "SELECT * FROM subscriptions WHERE email = ? AND status = 'active' AND expires_at > datetime('now') ORDER BY expires_at DESC LIMIT 1"
-  ).get(email.toLowerCase().trim());
-}
-
-function createSubscription(email, stripeSessionId, amountUsd = 30) {
-  const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
-  return getDb().prepare(
-    'INSERT INTO subscriptions (email, stripe_session_id, amount_usd, expires_at) VALUES (?, ?, ?, ?)'
-  ).run(email.toLowerCase().trim(), stripeSessionId, amountUsd, expiresAt);
-}
-
-function expireSubscription(id) {
-  getDb().prepare("UPDATE subscriptions SET status = 'expired' WHERE id = ?").run(id);
-}
-
 // ── Community Predictions ─────────────────────────────────────────────
 function submitVote(email, direction, priceAtVote) {
   const db = getDb();
@@ -1235,8 +1210,6 @@ module.exports = {
   recordSourceAttribution, updateSourceAttributionOutcome, getSourceReliability,
   // V7 costs
   getCostStats, calcLlmCost, saveLlmCost,
-  // Subscriptions
-  getActiveSubscription, createSubscription, expireSubscription,
   // Wallets
   getWallet, creditGC, debitGC, getTransactionHistory,
   // Paper Trading
